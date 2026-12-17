@@ -123,7 +123,7 @@ export interface Api {
   deleteRule(id: string): Promise<void>;
   setAutoReview(enabled: boolean): Promise<void>;
   purchasePlan(plan: User['plan']): Promise<User>;
-  linkGrokAccount(): Promise<User>;
+  linkProviderAccount(): Promise<User>;
   sendFeedback(text: string): Promise<void>;
   deleteAccount(): Promise<void>;
 }

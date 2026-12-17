@@ -28,7 +28,7 @@ export function seedUser(): User {
     name: 'Alex Kim',
     email: 'alex@botbot.app',
     plan: 'premium',
-    linkedGrok: false,
+    linkedProvider: false,
   };
 }
 

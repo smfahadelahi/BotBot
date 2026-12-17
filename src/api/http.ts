@@ -191,7 +191,7 @@ export function createHttpApi(): Api {
 
     purchasePlan: (plan) => request<User>('/billing/purchase', { method: 'POST', body: { plan } }),
 
-    linkGrokAccount: () => request<User>('/account/link', { method: 'POST' }),
+    linkProviderAccount: () => request<User>('/account/link', { method: 'POST' }),
 
     sendFeedback: async (text) => {
       await request<void>('/feedback', { method: 'POST', body: { text } });

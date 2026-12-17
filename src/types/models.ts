@@ -270,7 +270,7 @@ export interface User {
   name: string;
   email: string;
   plan: PlanId;
-  linkedGrok: boolean;
+  linkedProvider: boolean;
 }
 
 export interface Session {

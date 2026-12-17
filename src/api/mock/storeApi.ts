@@ -459,11 +459,11 @@ export function createStoreApi(): Api {
       return next;
     },
 
-    async linkGrokAccount() {
+    async linkProviderAccount() {
       await delay(1200);
       const user = store().getState().session.user;
       if (!user) throw new ApiError('unauthorized', 'Sign in first');
-      const next = { ...user, linkedGrok: true };
+      const next = { ...user, linkedProvider: true };
       store().dispatch({ type: 'SET_USER', user: next });
       return next;
     },

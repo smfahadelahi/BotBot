@@ -27,7 +27,7 @@ export default function Account() {
     setLinking(true);
     setLinkError(null);
     try {
-      const next = await getApi().linkGrokAccount();
+      const next = await getApi().linkProviderAccount();
       dispatch({ type: 'SET_USER', user: next });
     } catch {
       setLinkError("Couldn't link the account. Check your connection and retry.");
@@ -95,10 +95,10 @@ export default function Account() {
 
         <ListGroup title="Linked accounts">
           <Row
-            title="Link Grok account"
-            subtitle={user?.linkedGrok ? 'Linked — extra usage applies' : 'Use a SuperGrok or X Premium+ subscription'}
+            title="Link provider account"
+            subtitle={user?.linkedProvider ? 'Linked — extra usage applies' : 'Use an eligible provider subscription'}
             right={
-              user?.linkedGrok ? (
+              user?.linkedProvider ? (
                 <Text style={{ color: colors.success, fontSize: FontSize.caption, fontWeight: FontWeight.semibold }}>Linked</Text>
               ) : (
                 <Button label="Link" size="sm" variant="secondary" loading={linking} onPress={() => void linkAccount()} />
