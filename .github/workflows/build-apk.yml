@@ -100,7 +100,16 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$GITHUB_REF_NAME" artifacts/botbot-release.apk \
-            --title "BotBot $GITHUB_REF_NAME" \
-            --generate-notes \
-            --verify-tag
+          # Prefer the curated changelog (release-notes.md, replaced per
+          # release); fall back to GitHub's auto-generated notes.
+          if [ -f release-notes.md ]; then
+            gh release create "$GITHUB_REF_NAME" artifacts/botbot-release.apk \
+              --title "BotBot $GITHUB_REF_NAME" \
+              --notes-file release-notes.md \
+              --verify-tag
+          else
+            gh release create "$GITHUB_REF_NAME" artifacts/botbot-release.apk \
+              --title "BotBot $GITHUB_REF_NAME" \
+              --generate-notes \
+              --verify-tag
+          fi
