@@ -2,7 +2,7 @@
   "expo": {
     "name": "BotBot",
     "slug": "botbot",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "botbot",
@@ -28,7 +28,8 @@
         "android.permission.READ_MEDIA_IMAGES",
         "android.permission.INTERNET"
       ],
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 2
     },
     "web": {
       "bundler": "metro",
