@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">BotBot</string>
+    <string name="welcome_message">Welcome to BotBot</string>
+</resources>
