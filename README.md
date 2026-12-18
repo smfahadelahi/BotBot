@@ -6,6 +6,9 @@ with approval gates for anything sensitive.
 
 Package: `com.botbot.app` · Expo SDK 58 · React Native 0.88 · TypeScript (strict)
 
+> **Docs:** [ROADMAP.md](ROADMAP.md) — feature plan + guide to modifying/extending the code ·
+> [CONTRIBUTING.md](CONTRIBUTING.md) — dev workflow, invariants, release process
+
 ---
 
 ## Features
