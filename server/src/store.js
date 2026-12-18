@@ -45,7 +45,7 @@ function seedState() {
     routines: [],
     library: [],
     devices: [
-      { id: 'dev_phone', name: 'Pixel 9', kind: 'phone', online: true, lastSeen: now(), current: true },
+      { id: 'dev_phone', name: 'This phone', kind: 'phone', online: true, lastSeen: now(), current: true },
       { id: 'dev_pc', name: 'Workstation', kind: 'computer', online: true, lastSeen: now(), current: false, execution: 'ask' },
     ],
     appPermissions: [

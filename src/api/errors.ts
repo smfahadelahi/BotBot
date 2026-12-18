@@ -16,17 +16,21 @@ export class ApiError extends Error {
   readonly code: ApiErrorCode;
   readonly status: number;
   readonly requestId?: string;
+  /** Explicit user-facing copy — wins over the per-code default below. */
+  readonly explicitUserMessage?: string;
 
-  constructor(code: ApiErrorCode, message: string, status = 0, requestId?: string) {
+  constructor(code: ApiErrorCode, message: string, status = 0, requestId?: string, userMessage?: string) {
     super(message);
     this.name = 'ApiError';
     this.code = code;
     this.status = status;
     this.requestId = requestId;
+    this.explicitUserMessage = userMessage;
   }
 
   /** Short, user-presentable copy for banners and toasts. */
   get userMessage(): string {
+    if (this.explicitUserMessage) return this.explicitUserMessage;
     switch (this.code) {
       case 'offline':
         return "You're offline. Messages will send when you reconnect.";

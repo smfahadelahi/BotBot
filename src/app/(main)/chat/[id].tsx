@@ -19,7 +19,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getApi } from '@/api';
-import { env } from '@/config/env';
 import { ApiError } from '@/api/errors';
 import { Avatar } from '@/components/Avatar';
 import { Banner, EmptyState } from '@/components/Feedback';
@@ -29,12 +28,14 @@ import { MessageBubble } from '@/components/messages/MessageBubble';
 import { Composer } from '@/components/composer/Composer';
 import { VoiceChatOverlay } from '@/components/composer/VoiceChatOverlay';
 import { createDispatchSink } from '@/services/chatStream';
+import { directReply } from '@/services/directChat';
+import { resolveBackend } from '@/services/aiSettings';
 import { useTheme } from '@/theme/ThemeProvider';
 import { FontSize, FontWeight, Spacing } from '@/theme/tokens';
 import { messagesFor, routinesFor, selectBot, selectConversation } from '@/store/selectors';
 import { useStore } from '@/store/StoreProvider';
 import type { Attachment, Message } from '@/types/models';
-import { chatTimestamp } from '@/utils/time';
+import { chatTimestamp, now, uid } from '@/utils/time';
 
 type Row = { kind: 'date'; id: string; ts: number } | { kind: 'message'; id: string; message: Message };
 
@@ -79,9 +80,9 @@ export default function Chat() {
     stateRef.current = state;
   }, [state]);
 
-  // Live mode: load this conversation's history from the server on mount.
+  // Server backend: load this conversation's history from the server on mount.
   useEffect(() => {
-    if (env.mockMode) return;
+    if (resolveBackend() !== 'server') return;
     let cancelled = false;
     getApi()
       .listMessages(conversationId)
@@ -124,11 +125,45 @@ export default function Chat() {
         conversationId,
         active: true,
       });
+      const backend = resolveBackend();
       try {
+        if (backend === 'unconfigured') {
+          throw new ApiError(
+            'unauthorized',
+            'No AI provider configured — open Settings → API mode to add a key, or switch to Demo mode.',
+          );
+        }
+        if (backend === 'direct') {
+          const userMsg = stateRef.current.messages.find((m) => m.id === userMessageId);
+          await directReply({
+            bot,
+            messages: messagesFor(stateRef.current, conversationId),
+            text: userMsg?.text ?? '',
+            sink,
+          });
+          return;
+        }
         await getApi().streamReply(conversationId, userMessageId, sink);
       } catch (err) {
         if (err instanceof ApiError && err.code === 'offline') return; // queued for reconnect
-        // streamReply already marked the message failed via sink.fail
+        // Never fail silently: guarantee a failed bubble exists, then raise a banner.
+        const message = err instanceof ApiError ? err.userMessage : "Couldn't get a reply. Try again.";
+        if (sink.begun()) {
+          sink.fail(message);
+        } else {
+          dispatch({
+            type: 'APPEND_MESSAGE',
+            message: {
+              id: `msg_fail_${Date.now().toString(36)}`,
+              conversationId,
+              role: 'bot',
+              text: message,
+              createdAt: Date.now(),
+              status: 'failed',
+            },
+          });
+        }
+        setCardError(message);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -155,7 +190,28 @@ export default function Chat() {
     try {
       const api = getApi();
       const online = stateRef.current.online;
-      const message = await api.sendMessage(conversationId, { text });
+      const backend = resolveBackend();
+      const message: Message =
+        backend === 'server' || backend === 'demo'
+          ? await api.sendMessage(conversationId, { text })
+          : (() => {
+              // Direct / unconfigured: no backend owns the user message — store it locally.
+              const local: Message = {
+                id: uid('msg'),
+                conversationId,
+                role: 'user',
+                text,
+                createdAt: now(),
+                status: online ? 'sent' : 'queued',
+              };
+              dispatch({ type: 'APPEND_MESSAGE', message: local });
+              dispatch({
+                type: 'PATCH_CONVERSATION',
+                id: conversationId,
+                patch: { updatedAt: now(), lastPreview: text.slice(0, 140), unread: 0 },
+              });
+              return local;
+            })();
       if (attachments.length > 0) {
         dispatch({
           type: 'APPEND_MESSAGE',
@@ -193,10 +249,10 @@ export default function Chat() {
     }
   };
 
-  // Live mode: pull authoritative history from the server (merging any
-  // locally-queued offline messages so nothing is lost).
+  // Server backend: pull authoritative history (merging any locally-queued
+  // offline messages so nothing is lost).
   const refreshFromServer = async () => {
-    if (env.mockMode) return;
+    if (resolveBackend() !== 'server') return;
     try {
       const msgs = await getApi().listMessages(conversationId);
       const queued = stateRef.current.messages.filter(

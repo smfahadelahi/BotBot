@@ -10,6 +10,7 @@
 import { AudioModule, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync } from 'expo-audio';
 
 import { env } from '@/config/env';
+import { resolveBackend } from '@/services/aiSettings';
 import { authHeader } from '@/api/client';
 
 export type DictationMode = 'web-speech' | 'backend' | 'mock';
@@ -127,7 +128,7 @@ export class DictationSession {
   }
 
   private async startNativeRecording(): Promise<DictationMode> {
-    this.mode = env.mockMode ? 'mock' : 'backend';
+    this.mode = resolveBackend() === 'demo' ? 'mock' : 'backend';
     try {
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true }).catch(() => undefined);
       const permission = await requestRecordingPermissionsAsync();
@@ -216,7 +217,7 @@ export class DictationSession {
 }
 
 async function transcribeViaBackend(audioUri: string | null): Promise<string> {
-  if (!env.apiBaseUrl) throw new Error('Transcription needs EXPO_PUBLIC_API_BASE_URL configured');
+  if (!env.apiBaseUrl) throw new Error("Voice transcription isn't configured in this mode — type your message instead.");
   const form = new FormData();
   if (audioUri) {
     form.append('audio', {

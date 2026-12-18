@@ -74,7 +74,7 @@ npm run web          # or: npx expo start  → scan the QR with Expo Go
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `EXPO_PUBLIC_API_BASE_URL` | *(empty)* | Base URL of the BotBot backend, no trailing slash |
+| `EXPO_PUBLIC_API_BASE_URL` | *(empty)* | Base URL of the BotBot backend, no trailing slash — **or just use Settings → API mode in the app** |
 | `EXPO_PUBLIC_API_KEY` | *(empty)* | Sent as `Authorization: Bearer <key>` on every request |
 | `EXPO_PUBLIC_MOCK_MODE` | `true` | `true` = bundled mock agent (no keys needed), `false` = real backend |
 | `EXPO_PUBLIC_API_TIMEOUT` | `30` | Request timeout in seconds |
@@ -84,6 +84,11 @@ live in `server/.env.example` — the app never sees them.
 
 > **No secrets are hardcoded.** All keys and URLs come from env config; `.env.example` documents
 > every variable. With `EXPO_PUBLIC_MOCK_MODE=true` the app runs fully keyless.
+>
+> **Direct provider mode:** in the app, open *Settings → API mode* → *Live mode*, choose
+> OpenAI / Google Gemini / Anthropic / OpenRouter (or any OpenAI-compatible base URL), paste an
+> API key (stored in the Keychain via `expo-secure-store`) and hit **Test connection** — chat then
+> calls that provider straight from the device. No `.env` edits, no server required.
 
 ---
 

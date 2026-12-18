@@ -22,8 +22,8 @@ import {
 } from '@/api/mock/seed';
 
 import { loadPersisted, scheduleSave } from './persistence';
-import { env } from '@/config/env';
 import { syncAccountData } from '@/services/bootstrap';
+import { loadAiSettings, resolveBackend } from '@/services/aiSettings';
 import { registerStore, unregisterStore } from './bridge';
 import { initialState, PERSIST_VERSION, reducer, type Action, type AppState } from './state';
 
@@ -72,7 +72,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const persisted = await loadPersisted();
+      const [persisted] = await Promise.all([loadPersisted(), loadAiSettings()]);
       if (cancelled) return;
       dispatch({ type: 'HYDRATE', payload: persisted ?? buildSeedPayload() });
       await SplashScreen.hideAsync().catch(() => undefined);
@@ -82,10 +82,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  // Live mode: pull the account state from the backend whenever a session
-  // becomes active (post sign-in, or cold start with a persisted session).
+  // Server backend: pull the account state from the backend whenever a
+  // session becomes active (post sign-in, or cold start with a persisted
+  // session). Demo/direct modes keep all data on-device.
   useEffect(() => {
-    if (env.mockMode || !state.hydrated || !state.session.signedIn) return;
+    if (resolveBackend() !== 'server' || !state.hydrated || !state.session.signedIn) return;
     let cancelled = false;
     dispatch({ type: 'SET_SYNC', sync: 'syncing' });
     void syncAccountData(dispatch).then((result) => {

@@ -4,11 +4,13 @@ import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from '
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import Constants from 'expo-constants';
+
 import { getApi } from '@/api';
-import { ApiError } from '@/api/errors';
 import { clearPersisted } from '@/store/persistence';
 import { applySettingsPatch } from '@/services/settingsSync';
 import { env } from '@/config/env';
+import { backendLabel, resolveBackend } from '@/services/aiSettings';
 import { ListGroup, Row } from '@/components/List';
 import { ScreenHeader } from '@/components/Header';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -30,14 +32,14 @@ export default function Settings() {
         .signOut()
         .catch(() => undefined)
         .then(() => {
-          if (env.mockMode) {
-            // Demo mode keeps local data so the demo resumes where it left off.
-            dispatch({ type: 'SESSION', patch: { signedIn: false, user: null, token: undefined } });
-          } else {
-            // Live mode: wipe the account data + its storage so the next user
-            // on this device starts clean.
+          if (resolveBackend() === 'server') {
+            // Server backend: wipe the account data + its storage so the next
+            // user on this device starts clean.
             void clearPersisted();
             dispatch({ type: 'CLEAR_ACCOUNT_DATA' });
+          } else {
+            // Demo/direct keep local data so the session resumes where it left off.
+            dispatch({ type: 'SESSION', patch: { signedIn: false, user: null, token: undefined } });
           }
           router.replace('/sign-in');
         });
@@ -50,23 +52,6 @@ export default function Settings() {
         { text: 'Sign out', style: 'destructive', onPress: doSignOut },
       ]);
     }
-  };
-
-  const testConnection = () => {
-    if (env.mockMode) {
-      Alert.alert(
-        'Demo mode',
-        'BotBot is running against the bundled demo agent — everything works without a server.\n\nTo go live: set EXPO_PUBLIC_MOCK_MODE=false and EXPO_PUBLIC_API_BASE_URL in .env (see README).',
-      );
-      return;
-    }
-    Alert.alert('Live API', `Checking ${env.apiBaseUrl} …`);
-    getApi()
-      .me()
-      .then((u) => Alert.alert('Connected', `Signed in as ${u.name} · ${u.email}`))
-      .catch((err) =>
-        Alert.alert('Connection failed', err instanceof ApiError ? err.userMessage : 'Could not reach the server.'),
-      );
   };
 
   const appearanceLabel =
@@ -140,13 +125,24 @@ export default function Settings() {
 
         <ListGroup title="About">
           <Row title="Send feedback" chevron onPress={() => router.push('/settings/feedback')} />
-          <Row title="Version" value="1.0.0 (1)" />
+          <Row
+            title="Version"
+            value={`${Constants.expoConfig?.version ?? '2.0.0'} (${Constants.expoConfig?.android?.versionCode ?? 1})`}
+          />
           <Row
             title="API mode"
-            value={env.mockMode ? 'Demo' : 'Live'}
-            subtitle={env.mockMode ? 'Bundled demo agent — no server' : env.apiBaseUrl}
+            value={backendLabel()}
+            subtitle={
+              resolveBackend() === 'demo'
+                ? 'Bundled demo agent — works offline'
+                : resolveBackend() === 'server'
+                  ? env.apiBaseUrl
+                  : resolveBackend() === 'direct'
+                    ? 'Direct provider calls from this app'
+                    : 'Live — no key or server configured yet'
+            }
             chevron
-            onPress={testConnection}
+            onPress={() => router.push('/settings/api-mode')}
           />
           <Row title="Sign out" danger onPress={signOut} />
         </ListGroup>

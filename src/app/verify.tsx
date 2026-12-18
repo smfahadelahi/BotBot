@@ -9,6 +9,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { getApi } from '@/api';
 import { ApiError } from '@/api/errors';
 import { env } from '@/config/env';
+import { resolveBackend } from '@/services/aiSettings';
 import { Banner, Spinner } from '@/components/Feedback';
 import { Button } from '@/components/Button';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -54,7 +55,7 @@ export default function Verify() {
     setError(null);
     setLoading('browser');
     try {
-      if (env.mockMode) {
+      if (resolveBackend() !== 'server') {
         await new Promise((r) => setTimeout(r, 1400));
         const result = await getApi().verifyCode(state.session.challengeId ?? 'browser', '000000');
         finishSignIn(result.token, result.user);
@@ -168,8 +169,8 @@ export default function Verify() {
           )}
         </View>
 
-        {env.mockMode ? (
-          <Text style={[styles.hint, { color: colors.textTertiary }]}>Demo mode — any 6-digit code works.</Text>
+        {resolveBackend() !== 'server' ? (
+          <Text style={[styles.hint, { color: colors.textTertiary }]}>Local sign-in — any 6-digit code works.</Text>
         ) : null}
       </View>
     </KeyboardAvoidingView>

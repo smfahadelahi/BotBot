@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getApi } from '@/api';
 import { Banner } from '@/components/Feedback';
 import { Button } from '@/components/Button';
+import { TextField } from '@/components/inputs';
 import { ScreenHeader } from '@/components/Header';
 import { ListGroup, Row } from '@/components/List';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -22,6 +23,16 @@ export default function Account() {
 
   const [linking, setLinking] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
+  const [name, setName] = useState(user?.name ?? '');
+  const [nameSaved, setNameSaved] = useState(false);
+
+  const saveName = () => {
+    const trimmed = name.trim();
+    if (!user || !trimmed || trimmed === user.name) return;
+    dispatch({ type: 'SET_USER', user: { ...user, name: trimmed } });
+    setNameSaved(true);
+    setTimeout(() => setNameSaved(false), 2000);
+  };
 
   const linkAccount = async () => {
     setLinking(true);
@@ -82,6 +93,28 @@ export default function Account() {
             <Banner tone="danger" text={linkError} actionLabel="Dismiss" onAction={() => setLinkError(null)} />
           </View>
         ) : null}
+
+        <ListGroup title="Profile">
+          <View style={{ paddingHorizontal: Spacing.md, paddingTop: Spacing.md }}>
+            <TextField
+              label="Display name"
+              value={name}
+              onChangeText={setName}
+              placeholder="Your name"
+              maxLength={40}
+              autoCapitalize="words"
+              containerStyle={{ marginBottom: Spacing.sm }}
+            />
+            <Button
+              label={nameSaved ? 'Saved ✓' : 'Save name'}
+              size="sm"
+              variant={nameSaved ? 'secondary' : 'primary'}
+              disabled={!name.trim() || name.trim() === (user?.name ?? '')}
+              onPress={saveName}
+              style={{ alignSelf: 'flex-start' }}
+            />
+          </View>
+        </ListGroup>
 
         <ListGroup title="Plan">
           <Row
