@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getApi } from '@/api';
 import { ApiError } from '@/api/errors';
-import { env } from '@/config/env';
+import { resolveBackend } from '@/services/aiSettings';
 import { Avatar } from '@/components/Avatar';
 import { Banner } from '@/components/Feedback';
 import { Button } from '@/components/Button';
@@ -131,8 +131,8 @@ export default function SignIn() {
           )}
 
           <View style={{ height: 30 }} />
-          {env.mockMode ? (
-            <Text style={styles.hint}>Demo mode — any email and any 6-digit code work.</Text>
+          {resolveBackend() !== 'server' ? (
+            <Text style={styles.hint}>Local sign-in — any email and any 6-digit code work.</Text>
           ) : (
             <Text style={styles.hint}>We'll email you a sign-in link and code.</Text>
           )}

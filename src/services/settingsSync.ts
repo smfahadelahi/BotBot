@@ -5,14 +5,14 @@
  */
 
 import { getApi } from '@/api';
-import { env } from '@/config/env';
+import { resolveBackend } from '@/services/aiSettings';
 import type { Action } from '@/store/state';
 import type { Settings } from '@/types/models';
 import type { Dispatch } from 'react';
 
 export function applySettingsPatch(dispatch: Dispatch<Action>, patch: Partial<Settings>): void {
   dispatch({ type: 'PATCH_SETTINGS', patch });
-  if (!env.mockMode) {
+  if (resolveBackend() === 'server') {
     void getApi()
       .saveSettings(patch)
       .catch(() => undefined);

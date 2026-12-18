@@ -17,6 +17,7 @@ import type {
   Usage,
   User,
 } from '@/types/models';
+import { deviceLabel } from '@/utils/device';
 import { nextWeekdayRun, now, uid } from '@/utils/time';
 
 const MIN = 60_000;
@@ -25,7 +26,8 @@ const HOUR = 60 * MIN;
 export function seedUser(): User {
   return {
     id: 'user_me',
-    name: 'Alex Kim',
+    // Neutral default — rename it any time in Settings → Account.
+    name: 'You',
     email: 'alex@botbot.app',
     plan: 'premium',
     linkedProvider: false,
@@ -278,11 +280,11 @@ export function seedMessages(): Message[] {
       card: {
         kind: 'permission',
         app: 'Calendar',
-        device: 'Pixel 9',
+        device: deviceLabel(),
         detail: 'Read and add events to your default calendar',
         state: 'pending',
         onAllow: [
-          { kind: 'meta', text: 'Opening Calendar on Pixel 9…', delayMs: 600 },
+          { kind: 'meta', text: `Opening Calendar on ${deviceLabel()}…`, delayMs: 600 },
           { kind: 'meta', text: 'Adding “Focus: Acme prep” — tomorrow 2:00–3:00 PM', delayMs: 700 },
           { kind: 'say', text: 'Added. Your focus block is on the calendar and I will protect it from new invites.' },
           { kind: 'usage-delta', by: 1 },
@@ -388,7 +390,7 @@ export function seedLibrary(): LibraryItem[] {
 export function seedDevices(): Device[] {
   const t = now();
   return [
-    { id: 'dev_pixel', name: 'Pixel 9', kind: 'phone', online: true, lastSeen: t, current: true },
+    { id: 'dev_phone', name: deviceLabel(), kind: 'phone', online: true, lastSeen: t, current: true },
     { id: 'dev_mac', name: 'MacBook Pro', kind: 'computer', online: true, lastSeen: t - 2 * MIN, current: false, execution: 'ask' },
     { id: 'dev_home', name: 'Home PC', kind: 'computer', online: false, lastSeen: t - 6 * 24 * HOUR, current: false, execution: 'never' },
   ];

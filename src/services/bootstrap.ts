@@ -8,7 +8,7 @@
 
 import { getApi } from '@/api';
 import { ApiError } from '@/api/errors';
-import { env } from '@/config/env';
+import { resolveBackend } from '@/services/aiSettings';
 import type { Action } from '@/store/state';
 import type { Dispatch } from 'react';
 
@@ -20,7 +20,7 @@ export type SyncResult = 'ok' | 'unauthorized' | 'error';
  * Individual library lookups are best-effort — everything else must succeed.
  */
 export async function syncAccountData(dispatch: Dispatch<Action>): Promise<SyncResult> {
-  if (env.mockMode) return 'ok';
+  if (resolveBackend() !== 'server') return 'ok';
 
   const api = getApi();
   try {

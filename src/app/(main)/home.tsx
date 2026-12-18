@@ -17,7 +17,7 @@ import { FontSize, FontWeight, Radius, Spacing } from '@/theme/tokens';
 import { totalUnread, visibleConversations } from '@/store/selectors';
 import { useStore } from '@/store/StoreProvider';
 import { syncAccountData } from '@/services/bootstrap';
-import { env } from '@/config/env';
+import { resolveBackend } from '@/services/aiSettings';
 import type { Bot, Conversation } from '@/types/models';
 import { listTimestamp } from '@/utils/time';
 
@@ -57,7 +57,7 @@ export default function Home() {
   const firstUnreadId = conversations.find((c) => c.unread > 0)?.id;
 
   const onRefresh = async () => {
-    if (env.mockMode) return;
+    if (resolveBackend() !== 'server') return;
     setRefreshing(true);
     await syncAccountData(dispatch);
     setRefreshing(false);
@@ -158,7 +158,7 @@ export default function Home() {
         </View>
       ) : null}
 
-      {!env.mockMode && state.sync === 'error' ? (
+      {resolveBackend() === 'server' && state.sync === 'error' ? (
         <View
           style={{
             flexDirection: 'row',

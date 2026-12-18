@@ -43,7 +43,7 @@ export interface SinkOptions {
   active: boolean;
 }
 
-export function createDispatchSink(opts: SinkOptions): ReplySink & { preview(): string } {
+export function createDispatchSink(opts: SinkOptions): ReplySink & { preview(): string; begun(): boolean } {
   const { dispatch, getState, conversationId, active } = opts;
   let messageId = '';
   let acc = '';
@@ -171,6 +171,9 @@ export function createDispatchSink(opts: SinkOptions): ReplySink & { preview(): 
     },
     preview() {
       return lastPreview;
+    },
+    begun() {
+      return messageId !== '';
     },
   };
 }

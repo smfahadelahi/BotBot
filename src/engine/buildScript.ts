@@ -5,6 +5,7 @@
  * UI layer is identical in both modes.
  */
 
+import { deviceLabel } from '@/utils/device';
 import type {
   ApprovalCard,
   Bot,
@@ -182,16 +183,16 @@ function route(ctx: ScriptContext): EngineEvent[] {
   const perm = permissionApps.find((p) => p.match.some((m) => q.includes(m)));
   if (perm) {
     return [
-      { kind: 'meta', text: `Requesting ${perm.app} access on Pixel 9…`, delayMs: 700 },
+      { kind: 'meta', text: `Requesting ${perm.app} access on ${deviceLabel()}…`, delayMs: 700 },
       { kind: 'say', text: `I need your phone's ${perm.app} permission to do this. Approve below and I'll continue — the card waits up to five minutes.` },
       {
         kind: 'card',
         card: permissionCard({
           app: perm.app,
-          device: 'Pixel 9',
+          device: deviceLabel(),
           detail: perm.detail,
           onAllow: [
-            { kind: 'meta', text: `Opening ${perm.app} on Pixel 9…`, delayMs: 700 },
+            { kind: 'meta', text: `Opening ${perm.app} on ${deviceLabel()}…`, delayMs: 700 },
             { kind: 'meta', text: perm.app === 'Calendar' ? 'Adding “Focus: deep work” — tomorrow 2:00–3:00 PM' : `Running ${perm.app.toLowerCase()} request…`, delayMs: 800 },
             {
               kind: 'say',
