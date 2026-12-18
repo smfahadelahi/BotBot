@@ -58,11 +58,15 @@ npm ci
 
 # 2. Configure the environment (optional — mock mode is the default)
 cp .env.example .env
-#   → leave everything as-is to run 100% offline against the bundled mock agent,
-#     or fill EXPO_PUBLIC_API_BASE_URL / EXPO_PUBLIC_API_KEY and set
-#     EXPO_PUBLIC_MOCK_MODE=false to talk to a real backend.
+#   → leave everything as-is to run 100% offline against the bundled mock agent.
 
-# 3. Start the dev server (web preview)
+# 3a. OPTIONAL — run the included reference backend for live mode
+cd server && npm install && cd ..
+cp server/.env.example server/.env      # add LLM_API_KEY + LLM_PROVIDER for real answers
+npm run server                         # → http://localhost:3000
+#   then in .env: EXPO_PUBLIC_MOCK_MODE=false, EXPO_PUBLIC_API_BASE_URL=http://localhost:3000
+
+# 4. Start the dev server (web preview)
 npm run web          # or: npx expo start  → scan the QR with Expo Go
 ```
 
@@ -73,9 +77,10 @@ npm run web          # or: npx expo start  → scan the QR with Expo Go
 | `EXPO_PUBLIC_API_BASE_URL` | *(empty)* | Base URL of the BotBot backend, no trailing slash |
 | `EXPO_PUBLIC_API_KEY` | *(empty)* | Sent as `Authorization: Bearer <key>` on every request |
 | `EXPO_PUBLIC_MOCK_MODE` | `true` | `true` = bundled mock agent (no keys needed), `false` = real backend |
-| `EXPO_PUBLIC_LLM_API_KEY` | *(empty)* | Provider key used **server-side** by a reference backend — never embedded in app traffic |
-| `EXPO_PUBLIC_LLM_PROVIDER` | `mock` | `openai` / `anthropic` / `xai` / `mock` |
 | `EXPO_PUBLIC_API_TIMEOUT` | `30` | Request timeout in seconds |
+
+Server-side variables (`LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL`, `API_KEY`, `AUTH_*`, `PORT`, …)
+live in `server/.env.example` — the app never sees them.
 
 > **No secrets are hardcoded.** All keys and URLs come from env config; `.env.example` documents
 > every variable. With `EXPO_PUBLIC_MOCK_MODE=true` the app runs fully keyless.
@@ -92,6 +97,8 @@ npm run web          # or: npx expo start  → scan the QR with Expo Go
 | `npm run typecheck` | `tsc --noEmit` — strict TypeScript, zero errors |
 | `npm run lint` | `expo lint` — ESLint (expo config) |
 | `npm test` | Jest unit tests (engine, API client, mock backend, reducer, env) |
+| `npm run server` | Reference backend on `:3000` (see `server/README.md`) |
+| `npm run test:server` | Backend contract tests (auth, SSE replies, cards, CRUD) |
 | `npm run export:web` | Production web bundle → `dist/` |
 | `npm run doctor` | `expo-doctor` project health check |
 | `npm run build:apk` | Local Android APK build (see below) |
@@ -168,24 +175,28 @@ UI updates. The mock backend and the real SSE endpoint share the same `Api` inte
 
 ### Backend contract (real mode)
 
-`EXPO_PUBLIC_API_BASE_URL` must serve:
+**Reference implementation: [`server/`](server/README.md)** — run it with `npm run server` and the
+app connects out of the box (`EXPO_PUBLIC_MOCK_MODE=false`,
+`EXPO_PUBLIC_API_BASE_URL=http://localhost:3000`). Any backend honoring these paths works:
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/challenge`, `POST /auth/verify`, `POST /auth/signout`, `GET /me` |
-| Bots | `GET/POST /bots`, `PATCH/DELETE /bots/:id` |
-| Conversations | `GET /conversations`, `POST /conversations`, `GET /conversations/:id/messages` |
-| Chat | `POST /conversations/:id/messages`, `GET /conversations/:id/stream` (SSE: `event:`/`data:` frames), `POST /messages/:id/retry`, `POST /messages/:id/card` |
+| Auth | `POST /auth/challenge`, `POST /auth/verify`, `GET /auth/browser`, `DELETE /auth/session`, `GET /me` |
+| Bots | `GET/POST /bots`, `PATCH/DELETE /bots/:id`, `GET /bots/:id/library` |
+| Conversations | `GET/POST /conversations`, `PATCH /conversations/:id`, `PUT /conversations/:id/draft`, `POST /conversations/:id/read` |
+| Messages | `GET/POST /conversations/:id/messages`, `POST /messages/:id/retry` |
+| Streaming | `POST /conversations/:cid/messages/:mid/reply` → SSE frames `delta` · `meta` · `card` · `routine` · `files` · `usage` · `computer` · `done` · `error` |
+| Cards | `POST /conversations/:cid/messages/:mid/cards` `{action}` (allow/deny/send/discard/reset) |
 | Routines | `GET/POST /routines`, `PATCH/DELETE /routines/:id` |
-| Library | `GET /library` |
-| Settings | `GET/PATCH /settings`, `GET/PATCH /usage`, `POST /usage/reset` |
-| Devices | `GET /devices`, `PATCH /devices/:id`, `DELETE /devices/:id` |
-| Permissions & rules | `GET/POST /permissions`, `GET/POST/DELETE /rules`, `PATCH /settings/auto-review` |
-| Misc | `POST /purchase`, `POST /link`, `POST /feedback`, `DELETE /account`, `POST /stt` (multipart audio → transcript) |
+| Settings & usage | `GET/PATCH /settings`, `PUT /settings/auto-review`, `GET /usage`, `POST /usage/reset` |
+| Devices & permissions | `GET /devices`, `PATCH/DELETE /devices/:id`, `PUT /devices/:id/execution`, `GET /phone-permissions`, `PUT /phone-permissions/:id` |
+| Rules | `GET/POST /rules`, `DELETE /rules/:id` |
+| Account | `POST /billing/purchase`, `POST /account/link`, `POST /feedback`, `DELETE /account` |
+| Voice | `POST /stt` (multipart `audio` → `{text}`) |
 
 Errors: JSON `{ "message": "…" }` with status codes mapped to typed client errors
 (`unauthorized`, `rate_limited`, `server`, `timeout`, `network`, …) — every one has a user-facing
-message in the UI. Auth: `Authorization: Bearer <EXPO_PUBLIC_API_KEY>` (or session token).
+message in the UI. Auth: `Authorization: Bearer <session token>` (or `EXPO_PUBLIC_API_KEY`).
 
 ---
 
@@ -195,10 +206,12 @@ message in the UI. Auth: `Authorization: Bearer <EXPO_PUBLIC_API_KEY>` (or sessi
 npm test
 ```
 
-Covers: script engine routing (greetings, files, approvals, routines, computer sessions),
+App tests (`npm test`): script engine routing (greetings, files, approvals, routines, computer sessions),
 HTTP client (timeouts, retry/backoff, 4xx mapping, SSE parsing), mock backend contract
 (auth, streaming, card continuations, routines, settings, devices, rules), store reducer
-(hydration, message lifecycle, computer state, reset), and env config integrity.
+(hydration, message lifecycle, computer state, reset), env config integrity, and live-mode
+bootstrap/sync. Backend tests (`npm run test:server`): auth challenge/verify, API-key 401,
+SSE reply streams, card resolution continuations, routines/settings/rules/devices CRUD.
 
 ## Quality gates
 

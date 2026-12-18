@@ -13,6 +13,7 @@ import { Switch } from './index';
 import { useTheme } from '@/theme/ThemeProvider';
 import { FontSize, Spacing } from '@/theme/tokens';
 import { useStore } from '@/store/StoreProvider';
+import { applySettingsPatch } from '@/services/settingsSync';
 
 export default function Notifications() {
   const { colors } = useTheme();
@@ -30,7 +31,7 @@ export default function Notifications() {
               tone="warning"
               text="Notifications are off. BotBot won't tell you when a Bot finishes or waits for you."
               actionLabel="Turn on"
-              onAction={() => dispatch({ type: 'PATCH_SETTINGS', patch: { notifications: true } })}
+              onAction={() => applySettingsPatch(dispatch, { notifications: true })}
             />
           </View>
         ) : null}
@@ -42,7 +43,7 @@ export default function Notifications() {
           <Row
             title="Push notifications"
             subtitle="Results, questions and approval requests"
-            right={<Switch value={master} onChange={(v) => dispatch({ type: 'PATCH_SETTINGS', patch: { notifications: v } })} />}
+            right={<Switch value={master} onChange={(v) => applySettingsPatch(dispatch, { notifications: v })} />}
           />
         </ListGroup>
 

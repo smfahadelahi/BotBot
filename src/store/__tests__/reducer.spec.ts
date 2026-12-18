@@ -107,6 +107,29 @@ describe('store reducer', () => {
     expect(state.bots[1].pinned).toBe(false);
   });
 
+  it('CLEAR_ACCOUNT_DATA wipes server-owned data but keeps device settings', () => {
+    let state: AppState = {
+      ...base(),
+      session: { signedIn: true, onboarded: true, user: { id: 'u1', name: 'Ada', email: 'a@b.c', plan: 'premium', linkedProvider: false }, token: 'tok' },
+      bots: [{ id: 'b1', name: 'One', title: '', description: '', avatar: { shape: 'circle', color: 'red', face: true }, primary: false, notifications: true, skills: [], createdAt: 1, hidden: false, pinned: false }],
+      conversations: [{ id: 'c1', type: 'dm', botIds: ['b1'], unread: 4, pinned: false, hidden: false, updatedAt: 1 }],
+      messages: [{ id: 'm1', conversationId: 'c1', role: 'user', text: 'hi', createdAt: 1 }],
+      usage: { percent: 64, resets: [], limitReached: false },
+      sync: 'ok',
+    };
+    state = reducer(state, { type: 'CLEAR_ACCOUNT_DATA' });
+    expect(state.bots).toEqual([]);
+    expect(state.conversations).toEqual([]);
+    expect(state.messages).toEqual([]);
+    expect(state.usage.percent).toBe(0);
+    expect(state.session.signedIn).toBe(false);
+    expect(state.session.user).toBeNull();
+    expect(state.session.token).toBeUndefined();
+    expect(state.sync).toBe('idle');
+    // device preferences survive
+    expect(state.settings.timezone).toBe('Asia/Seoul');
+  });
+
   it('RESET restores a fresh seed state', () => {
     let state = reducer(base(), { type: 'APPEND_MESSAGE', message: { id: 'x', conversationId: 'c', role: 'user', text: 'z', createdAt: 1 } });
     state = reducer(state, { type: 'RESET' });

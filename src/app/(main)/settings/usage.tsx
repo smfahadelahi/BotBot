@@ -1,11 +1,12 @@
 /** Weekly usage, limit resets and referrals. */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Platform, ScrollView, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getApi } from '@/api';
+import { env } from '@/config/env';
 import { ApiError } from '@/api/errors';
 import { Banner } from '@/components/Feedback';
 import { Button } from '@/components/Button';
@@ -23,6 +24,16 @@ export default function Usage() {
   const usage = state.usage;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Live mode: show real usage from the server instead of the cached value.
+  useEffect(() => {
+    if (env.mockMode) return;
+    getApi()
+      .getUsage()
+      .then((next) => dispatch({ type: 'SET_USAGE', usage: next }))
+      .catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const useReset = () => {
     const doUse = () => {

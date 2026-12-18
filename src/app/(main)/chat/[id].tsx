@@ -19,6 +19,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getApi } from '@/api';
+import { env } from '@/config/env';
 import { ApiError } from '@/api/errors';
 import { Avatar } from '@/components/Avatar';
 import { Banner, EmptyState } from '@/components/Feedback';
@@ -77,6 +78,26 @@ export default function Chat() {
   useEffect(() => {
     stateRef.current = state;
   }, [state]);
+
+  // Live mode: load this conversation's history from the server on mount.
+  useEffect(() => {
+    if (env.mockMode) return;
+    let cancelled = false;
+    getApi()
+      .listMessages(conversationId)
+      .then((msgs) => {
+        if (cancelled) return;
+        const queued = stateRef.current.messages.filter(
+          (m) => m.conversationId === conversationId && m.status === 'queued' && !msgs.some((x) => x.id === m.id),
+        );
+        dispatch({ type: 'SET_MESSAGES', conversationId, messages: [...msgs, ...queued] });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [conversationId]);
 
   // Mark read on open.
   useEffect(() => {
@@ -172,11 +193,28 @@ export default function Chat() {
     }
   };
 
+  // Live mode: pull authoritative history from the server (merging any
+  // locally-queued offline messages so nothing is lost).
+  const refreshFromServer = async () => {
+    if (env.mockMode) return;
+    try {
+      const msgs = await getApi().listMessages(conversationId);
+      const queued = stateRef.current.messages.filter(
+        (m) => m.conversationId === conversationId && m.status === 'queued' && !msgs.some((x) => x.id === m.id),
+      );
+      dispatch({ type: 'SET_MESSAGES', conversationId, messages: [...msgs, ...queued] });
+    } catch {
+      // Offline — keep the local view; the reconnect flush handles sends.
+    }
+  };
+
   const handleCardAction = async (messageId: string, action: string) => {
     setResolvingCardId(messageId);
     setCardError(null);
     try {
       await getApi().resolveCard(conversationId, messageId, action);
+      // In live mode the continuation messages live on the server — pull them.
+      await refreshFromServer();
     } catch (err) {
       setCardError(err instanceof ApiError ? err.userMessage : 'That action failed. Try again.');
     } finally {

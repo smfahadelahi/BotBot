@@ -10,6 +10,7 @@
 import { AudioModule, RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync } from 'expo-audio';
 
 import { env } from '@/config/env';
+import { authHeader } from '@/api/client';
 
 export type DictationMode = 'web-speech' | 'backend' | 'mock';
 
@@ -184,7 +185,12 @@ export class DictationSession {
       const text = await transcribeViaBackend(audioUri);
       if (this.stopped && !this.finalEmitted) {
         this.finalEmitted = true;
-        this.callbacks.onFinal(text || nextMockTranscript());
+        if (text) {
+          this.callbacks.onFinal(text);
+        } else {
+          // Live mode never fabricates a transcript — surface the failure.
+          this.callbacks.onError('Transcription returned no text. Try again or type instead.');
+        }
       }
     } catch (err) {
       this.callbacks.onError(err instanceof Error ? err.message : 'Transcription failed');
@@ -221,7 +227,7 @@ async function transcribeViaBackend(audioUri: string | null): Promise<string> {
   }
   const res = await fetch(`${env.apiBaseUrl}/stt`, {
     method: 'POST',
-    headers: env.apiKey ? { Authorization: `Bearer ${env.apiKey}` } : undefined,
+    headers: authHeader(),
     body: form,
   });
   if (!res.ok) throw new Error('Transcription service unavailable');

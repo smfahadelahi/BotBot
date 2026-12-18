@@ -11,6 +11,7 @@ import { Segmented } from '@/components/inputs';
 import { useTheme } from '@/theme/ThemeProvider';
 import { FontSize, FontWeight, Spacing } from '@/theme/tokens';
 import { useStore } from '@/store/StoreProvider';
+import { applySettingsPatch } from '@/services/settingsSync';
 import type { AccentMode, AppearanceMode } from '@/types/models';
 
 export default function Appearance() {
@@ -27,7 +28,7 @@ export default function Appearance() {
           <Text style={label(colors.textSecondary)}>Theme</Text>
           <Segmented<AppearanceMode>
             value={settings.appearance}
-            onChange={(appearance) => dispatch({ type: 'PATCH_SETTINGS', patch: { appearance } })}
+            onChange={(appearance) => applySettingsPatch(dispatch, { appearance })}
             options={[
               { value: 'system', label: `System${scheme ? ` (${scheme})` : ''}` },
               { value: 'light', label: 'Light' },
@@ -40,7 +41,7 @@ export default function Appearance() {
           <Text style={label(colors.textSecondary)}>Accent</Text>
           <Segmented<AccentMode>
             value={settings.accent}
-            onChange={(accent) => dispatch({ type: 'PATCH_SETTINGS', patch: { accent } })}
+            onChange={(accent) => applySettingsPatch(dispatch, { accent })}
             options={[
               { value: 'bot', label: 'Bot color' },
               { value: 'black', label: 'Black' },
@@ -72,12 +73,12 @@ export default function Appearance() {
           <Row
             title="Check spelling while typing"
             subtitle="Underlines misspelled words as you type"
-            right={<Switch value={settings.spellcheck} onChange={(v) => dispatch({ type: 'PATCH_SETTINGS', patch: { spellcheck: v } })} />}
+            right={<Switch value={settings.spellcheck} onChange={(v) => applySettingsPatch(dispatch, { spellcheck: v })} />}
           />
           <Row
             title="Haptics"
             subtitle="Subtle vibration on taps and confirmations"
-            right={<Switch value={settings.haptics} onChange={(v) => dispatch({ type: 'PATCH_SETTINGS', patch: { haptics: v } })} />}
+            right={<Switch value={settings.haptics} onChange={(v) => applySettingsPatch(dispatch, { haptics: v })} />}
           />
         </ListGroup>
       </ScrollView>

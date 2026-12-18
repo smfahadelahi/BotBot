@@ -2,7 +2,7 @@
 
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,6 +16,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { FontSize, FontWeight, Radius, Spacing } from '@/theme/tokens';
 import { totalUnread, visibleConversations } from '@/store/selectors';
 import { useStore } from '@/store/StoreProvider';
+import { syncAccountData } from '@/services/bootstrap';
+import { env } from '@/config/env';
 import type { Bot, Conversation } from '@/types/models';
 import { listTimestamp } from '@/utils/time';
 
@@ -32,7 +34,8 @@ export default function Home() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const haptics = useHaptics();
-  const { state } = useStore();
+  const { state, dispatch } = useStore();
+  const [refreshing, setRefreshing] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [rowActions, setRowActions] = useState<Conversation | null>(null);
   const [hiddenOpen, setHiddenOpen] = useState(false);
@@ -52,6 +55,13 @@ export default function Home() {
   const hidden = state.conversations.filter((c) => c.hidden);
   const unread = totalUnread(state);
   const firstUnreadId = conversations.find((c) => c.unread > 0)?.id;
+
+  const onRefresh = async () => {
+    if (env.mockMode) return;
+    setRefreshing(true);
+    await syncAccountData(dispatch);
+    setRefreshing(false);
+  };
 
   const openConversation = async (conversation: Conversation) => {
     haptics('select');
@@ -148,6 +158,29 @@ export default function Home() {
         </View>
       ) : null}
 
+      {!env.mockMode && state.sync === 'error' ? (
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            backgroundColor: colors.warningBg,
+            paddingVertical: 7,
+          }}
+        >
+          <Ionicons name="cloud-offline" size={14} color={colors.warning} />
+          <Text style={{ color: colors.warning, fontSize: FontSize.micro, fontWeight: FontWeight.medium }}>
+            Couldn't refresh from the server
+          </Text>
+          <Pressable onPress={() => void onRefresh()} accessibilityRole="button">
+            <Text style={{ color: colors.warning, fontSize: FontSize.micro, fontWeight: FontWeight.bold, textDecorationLine: 'underline' }}>
+              Retry
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+
       {conversations.length === 0 ? (
         <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}>
           <EmptyState
@@ -181,6 +214,9 @@ export default function Home() {
           data={conversations}
           keyExtractor={(c) => c.id}
           contentContainerStyle={{ paddingBottom: insets.bottom + 110 }}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} tintColor={colors.textTertiary} />
+          }
           ListHeaderComponent={
             pinnedBots.length > 0 ? (
               <ScrollView

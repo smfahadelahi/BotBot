@@ -64,7 +64,7 @@ TypeScript keeps them in sync.**
 | Version | Scope | Entry criteria |
 |---|---|---|
 | **v1.0.0** *(shipped)* | Full app baseline: all screens, mock backend, offline, theming, tests, CI APK | typecheck + lint + tests green, web export builds |
-| **v1.1** | Real backend: deployable reference server implementing the README endpoint contract, provider adapters (OpenAI/Anthropic/xAI), session-token auth, `/stt` speech-to-text | contract tests pass against the server; mock parity |
+| **v1.1** *(shipped)* | Real backend: reference server (`server/`) implementing the README endpoint contract, provider adapters (OpenAI/Anthropic/xAI), session-token + API-key auth, `/stt` speech-to-text, live-mode client sync | contract tests pass against the server; mock parity |
 | **v1.2** | Internationalization: string catalogs per locale (18 locales already selectable), RTL layout audit, locale-aware dates/numbers | no hardcoded user-facing strings in `src/app/**` |
 | **v1.3** | Push notifications: Expo Notifications, per-bot channels, approval prompts as notifications, quiet hours | works with mock backend via local notifications |
 | **v1.4** | Rich media & performance: attachment upload progress, image compress, message list virtualization metrics, bundle budget < 1 MB per route chunk | perf budget documented in PR template |
@@ -101,8 +101,9 @@ attach the artifact with `gh release create vX.Y.Z artifacts/botbot-release.apk`
 - Release signing: CI artifacts are debug-keystore-signed (fine for testing);
   add a GitHub secret-based signing step (or manual `key.properties`) before
   Play Store distribution — README → "Signing a release build".
-- Reference-server implementation (`server/`) is planned for v1.1; until then
-  `EXPO_PUBLIC_MOCK_MODE=false` expects any backend honoring the endpoint
-  contract in README → "Backend contract".
-- Voice dictation on device uses canned mock transcripts unless
-  `EXPO_PUBLIC_API_BASE_URL` exposes `POST /stt` (planned with v1.1 server).
+- Reference server lives in `server/` (`npm run server`); it honors README →
+  "Backend contract" and ships with contract tests (`npm run test:server`).
+  Any other backend implementing the same paths is a drop-in replacement.
+- Voice dictation in live mode records real audio → `POST /stt`; without a
+  configured `LLM_API_KEY` on the server it returns an honest error instead
+  of a fake transcript.

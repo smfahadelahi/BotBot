@@ -2,11 +2,14 @@
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import { env } from '@/config/env';
 import type { PersistedState } from '@/types/models';
 
 import { PERSIST_VERSION, toPersisted, type AppState } from './state';
 
-const KEY = 'botbot:state:v1';
+// Demo and live builds must never share state: live mode gets its own key so
+// seeded demo data can't bleed into a real account (and vice versa).
+const KEY = env.mockMode ? 'botbot:state:v1' : 'botbot:state:v1:live';
 const DEBOUNCE_MS = 250;
 
 let timer: ReturnType<typeof setTimeout> | null = null;

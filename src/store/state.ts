@@ -34,10 +34,16 @@ export interface AppState extends PersistedState {
   typing: string[];
   /** Shared cloud computer status (shown in the computer viewer). */
   computer: ComputerState;
+  /** Live-mode backend sync status (runtime only, never persisted). */
+  sync: SyncStatus;
 }
+
+export type SyncStatus = 'idle' | 'syncing' | 'ok' | 'error';
 
 export type Action =
   | { type: 'HYDRATE'; payload: PersistedState }
+  | { type: 'SET_SYNC'; sync: SyncStatus }
+  | { type: 'CLEAR_ACCOUNT_DATA' }
   | { type: 'RESET' }
   | { type: 'SET_ONLINE'; online: boolean }
   | { type: 'SET_HYDRATED'; hydrated: boolean }
@@ -103,6 +109,7 @@ export function createSeedState(): AppState {
       timezone: 'Asia/Seoul',
     },
     hydrated: false,
+    sync: 'idle',
     online: true,
     typing: [],
     computer: { status: 'idle', summary: 'Ready' },
@@ -130,6 +137,24 @@ export function reducer(state: AppState, action: Action): AppState {
       };
     case 'SET_HYDRATED':
       return { ...state, hydrated: action.hydrated };
+    case 'SET_SYNC':
+      return { ...state, sync: action.sync };
+    case 'CLEAR_ACCOUNT_DATA':
+      // Live-mode sign-out: drop server-owned data + session, keep device prefs.
+      return {
+        ...state,
+        bots: [],
+        conversations: [],
+        messages: [],
+        routines: [],
+        library: [],
+        devices: [],
+        appPermissions: [],
+        rules: [],
+        usage: { percent: 0, resets: [], limitReached: false },
+        session: { ...state.session, signedIn: false, onboarded: false, user: null, token: undefined, challengeId: undefined, pendingEmail: undefined },
+        sync: 'idle',
+      };
     case 'RESET':
       return { ...initialState(), hydrated: true, online: state.online, computer: state.computer };
     case 'SET_ONLINE':
