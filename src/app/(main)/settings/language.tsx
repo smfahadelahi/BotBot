@@ -9,6 +9,7 @@ import { ListGroup } from '@/components/List';
 import { useTheme } from '@/theme/ThemeProvider';
 import { FontSize, FontWeight, Spacing } from '@/theme/tokens';
 import { useStore } from '@/store/StoreProvider';
+import { applySettingsPatch } from '@/services/settingsSync';
 
 const LANGUAGES: { code: string; label: string; native: string }[] = [
   { code: 'system', label: 'System', native: 'Follow device' },
@@ -47,7 +48,7 @@ export default function Language() {
             return (
               <Pressable
                 key={lang.code}
-                onPress={() => dispatch({ type: 'PATCH_SETTINGS', patch: { language: lang.code } })}
+                onPress={() => applySettingsPatch(dispatch, { language: lang.code })}
                 style={({ pressed }) => ({
                   flexDirection: 'row',
                   alignItems: 'center',

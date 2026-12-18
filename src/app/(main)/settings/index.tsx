@@ -5,6 +5,9 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getApi } from '@/api';
+import { ApiError } from '@/api/errors';
+import { clearPersisted } from '@/store/persistence';
+import { applySettingsPatch } from '@/services/settingsSync';
 import { env } from '@/config/env';
 import { ListGroup, Row } from '@/components/List';
 import { ScreenHeader } from '@/components/Header';
@@ -21,10 +24,23 @@ export default function Settings() {
 
   const signOut = () => {
     const doSignOut = () => {
-      void getApi().signOut().then(() => {
-        dispatch({ type: 'SESSION', patch: { signedIn: false, user: null, token: undefined } });
-        router.replace('/sign-in');
-      });
+      // Best-effort server logout; local cleanup always runs so the user is
+      // never stuck signed in on a flaky network.
+      void getApi()
+        .signOut()
+        .catch(() => undefined)
+        .then(() => {
+          if (env.mockMode) {
+            // Demo mode keeps local data so the demo resumes where it left off.
+            dispatch({ type: 'SESSION', patch: { signedIn: false, user: null, token: undefined } });
+          } else {
+            // Live mode: wipe the account data + its storage so the next user
+            // on this device starts clean.
+            void clearPersisted();
+            dispatch({ type: 'CLEAR_ACCOUNT_DATA' });
+          }
+          router.replace('/sign-in');
+        });
     };
     if (Platform.OS === 'web') {
       if (typeof window !== 'undefined' && window.confirm('Sign out of BotBot?')) doSignOut();
@@ -34,6 +50,23 @@ export default function Settings() {
         { text: 'Sign out', style: 'destructive', onPress: doSignOut },
       ]);
     }
+  };
+
+  const testConnection = () => {
+    if (env.mockMode) {
+      Alert.alert(
+        'Demo mode',
+        'BotBot is running against the bundled demo agent — everything works without a server.\n\nTo go live: set EXPO_PUBLIC_MOCK_MODE=false and EXPO_PUBLIC_API_BASE_URL in .env (see README).',
+      );
+      return;
+    }
+    Alert.alert('Live API', `Checking ${env.apiBaseUrl} …`);
+    getApi()
+      .me()
+      .then((u) => Alert.alert('Connected', `Signed in as ${u.name} · ${u.email}`))
+      .catch((err) =>
+        Alert.alert('Connection failed', err instanceof ApiError ? err.userMessage : 'Could not reach the server.'),
+      );
   };
 
   const appearanceLabel =
@@ -95,9 +128,9 @@ export default function Settings() {
         <ListGroup title="Preferences">
           <Row title="Appearance" value={appearanceLabel} chevron onPress={() => router.push('/settings/appearance')} />
           <Row title="Language" value={languageLabel} chevron onPress={() => router.push('/settings/language')} />
-          <Row title="Haptics" right={<Switch value={state.settings.haptics} onChange={(v) => dispatch({ type: 'PATCH_SETTINGS', patch: { haptics: v } })} />} />
+          <Row title="Haptics" right={<Switch value={state.settings.haptics} onChange={(v) => applySettingsPatch(dispatch, { haptics: v })} />} />
           <Row title="Notifications" value={state.settings.notifications ? 'On' : 'Off'} chevron onPress={() => router.push('/settings/notifications')} />
-          <Row title="Check spelling while typing" right={<Switch value={state.settings.spellcheck} onChange={(v) => dispatch({ type: 'PATCH_SETTINGS', patch: { spellcheck: v } })} />} />
+          <Row title="Check spelling while typing" right={<Switch value={state.settings.spellcheck} onChange={(v) => applySettingsPatch(dispatch, { spellcheck: v })} />} />
         </ListGroup>
 
         <ListGroup title="Usage & plans">
@@ -108,7 +141,13 @@ export default function Settings() {
         <ListGroup title="About">
           <Row title="Send feedback" chevron onPress={() => router.push('/settings/feedback')} />
           <Row title="Version" value="1.0.0 (1)" />
-          <Row title="API mode" value={env.mockMode ? 'Demo' : 'Live'} />
+          <Row
+            title="API mode"
+            value={env.mockMode ? 'Demo' : 'Live'}
+            subtitle={env.mockMode ? 'Bundled demo agent — no server' : env.apiBaseUrl}
+            chevron
+            onPress={testConnection}
+          />
           <Row title="Sign out" danger onPress={signOut} />
         </ListGroup>
 

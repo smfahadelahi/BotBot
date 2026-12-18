@@ -7,6 +7,7 @@
  */
 
 import { env } from '@/config/env';
+import { getStore, hasStore } from '@/store/bridge';
 
 import { ApiError, toApiError } from './errors';
 
@@ -24,6 +25,24 @@ export interface RequestOptions {
 }
 
 const DEFAULT_TIMEOUT_MS = () => env.timeoutSec * 1000;
+
+/**
+ * Authorization header for outgoing requests: the live session token (set
+ * after verifyCode) wins; the static EXPO_PUBLIC_API_KEY is the fallback
+ * (bootstrap calls, or when no session exists yet).
+ */
+export function authHeader(): Record<string, string> {
+  let value = env.apiKey;
+  try {
+    if (hasStore()) {
+      const token = getStore().getState().session.token;
+      if (token) value = token;
+    }
+  } catch {
+    // Bridge not registered yet (very early boot) — fall back to the env key.
+  }
+  return value ? { Authorization: `Bearer ${value}` } : {};
+}
 
 function buildUrl(path: string, query?: QueryParams): string {
   const base = env.apiBaseUrl.replace(/\/+$/, '');
@@ -79,7 +98,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       const headers: Record<string, string> = {
         Accept: 'application/json',
         ...(options.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
-        ...(env.apiKey ? { Authorization: `Bearer ${env.apiKey}` } : {}),
+        ...authHeader(),
         ...options.headers,
       };
 
@@ -156,7 +175,7 @@ export async function streamRequest(
       headers: {
         Accept: 'text/event-stream',
         'Content-Type': 'application/json',
-        ...(env.apiKey ? { Authorization: `Bearer ${env.apiKey}` } : {}),
+        ...authHeader(),
         ...options.headers,
       },
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,

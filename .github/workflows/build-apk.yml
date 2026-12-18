@@ -45,6 +45,12 @@ jobs:
       - name: Unit tests
         run: npm test -- --ci
 
+      - name: Backend contract tests
+        run: |
+          cd server
+          npm ci
+          npm test
+
       # ── Native Android build ───────────────────────────────────────────────
       - name: Generate native project (expo prebuild)
         run: CI=1 npx expo prebuild --platform android --no-install

@@ -44,3 +44,6 @@ yarn-error.*
 
 # reference material (not part of the app)
 image-search/
+
+# backend runtime state
+server/data.json

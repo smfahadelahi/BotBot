@@ -22,6 +22,8 @@ import {
 } from '@/api/mock/seed';
 
 import { loadPersisted, scheduleSave } from './persistence';
+import { env } from '@/config/env';
+import { syncAccountData } from '@/services/bootstrap';
 import { registerStore, unregisterStore } from './bridge';
 import { initialState, PERSIST_VERSION, reducer, type Action, type AppState } from './state';
 
@@ -79,6 +81,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, []);
+
+  // Live mode: pull the account state from the backend whenever a session
+  // becomes active (post sign-in, or cold start with a persisted session).
+  useEffect(() => {
+    if (env.mockMode || !state.hydrated || !state.session.signedIn) return;
+    let cancelled = false;
+    dispatch({ type: 'SET_SYNC', sync: 'syncing' });
+    void syncAccountData(dispatch).then((result) => {
+      if (cancelled) return;
+      if (result === 'unauthorized') {
+        // Session expired — drop the session so the router returns to sign-in.
+        dispatch({ type: 'CLEAR_ACCOUNT_DATA' });
+      }
+      // 'ok'/'error' are already reflected via SET_SYNC inside syncAccountData.
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [state.hydrated, state.session.signedIn]);
 
   // Persist (debounced) once hydrated.
   useEffect(() => {

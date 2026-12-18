@@ -110,6 +110,37 @@ describe('request()', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   }, 5000);
 
+  it('prefers the live session token over the static env key', async () => {
+    const { request } = loadClient();
+    // Register a store bridge whose session carries a token — same module
+    // registry as the freshly-loaded client above.
+    const bridge = require('@/store/bridge') as typeof import('@/store/bridge');
+    const stateModule = require('@/store/state') as typeof import('@/store/state');
+    let st = stateModule.initialState();
+    st = stateModule.reducer(st, {
+      type: 'SESSION',
+      patch: { signedIn: true, token: 'session-token-abc' },
+    });
+    bridge.registerStore({ getState: () => st, dispatch: (a) => { st = stateModule.reducer(st, a); } });
+
+    try {
+      fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+      await request('/v1/ping');
+      const [, init] = fetchMock.mock.calls[0];
+      expect((init.headers as Record<string, string>).Authorization).toBe('Bearer session-token-abc');
+    } finally {
+      bridge.unregisterStore();
+    }
+  });
+
+  it('falls back to the env API key when no session exists', async () => {
+    const { request } = loadClient();
+    fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
+    await request('/v1/ping');
+    const [, init] = fetchMock.mock.calls[0];
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer test-key');
+  });
+
   it('backoffDelay grows exponentially with jitter', () => {
     const { backoffDelay } = loadClient();
     const d0 = backoffDelay(0);
