@@ -108,7 +108,12 @@ describe('completeChat', () => {
 
     const text = await completeChat(
       { system: 'sys', turns: [{ role: 'user', content: 'hi' }] },
-      { provider: 'openai', apiKey: 'sk-x', model: 'gpt-4o-mini', baseUrl: 'https://api.openai.com/v1' },
+      {
+        provider: 'openai',
+        apiKey: '  sk-x \n',
+        model: ' gpt-4o-mini ',
+        baseUrl: ' https://api.openai.com/v1/ ',
+      },
     );
 
     expect(text).toBe('All set.');
@@ -148,12 +153,32 @@ describe('completeChat', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('maps 401 to a key-rejected error mentioning Settings → API mode', async () => {
+  it('includes provider error details for authentication failures', async () => {
     fetchMock.mockResolvedValue({ ok: false, status: 401, json: async () => ({ error: { message: 'bad key' } }) });
 
     await expect(
       completeChat({ system: 's', turns: [] }, { provider: 'openai', apiKey: 'sk-wrong', model: 'gpt-4o', baseUrl: 'https://api.openai.com/v1' }),
-    ).rejects.toMatchObject({ code: 'unauthorized', userMessage: expect.stringContaining('Settings → API mode') });
+    ).rejects.toMatchObject({
+      code: 'unauthorized',
+      userMessage: expect.stringContaining('Settings → API mode'),
+    });
+    await expect(
+      completeChat(
+        { system: 's', turns: [] },
+        { provider: 'openai', apiKey: 'sk-wrong', model: 'gpt-4o', baseUrl: 'https://api.openai.com/v1' },
+      ),
+    ).rejects.toMatchObject({ userMessage: expect.stringContaining('bad key') });
+  });
+
+  it('includes provider error details for rate limits', async () => {
+    fetchMock.mockResolvedValue({ ok: false, status: 429, json: async () => ({ error: { message: 'quota exceeded' } }) });
+
+    await expect(
+      completeChat(
+        { system: 's', turns: [] },
+        { provider: 'openai', apiKey: 'sk-x', model: 'gpt-4o', baseUrl: 'https://api.openai.com/v1' },
+      ),
+    ).rejects.toMatchObject({ code: 'rate_limited', userMessage: expect.stringContaining('quota exceeded') });
   });
 
   it('maps network failure to a reachability message', async () => {
@@ -161,7 +186,10 @@ describe('completeChat', () => {
 
     await expect(
       completeChat({ system: 's', turns: [] }, { provider: 'gemini', apiKey: 'AIza', model: 'gemini-2.5-flash', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai' }),
-    ).rejects.toMatchObject({ code: 'network', userMessage: expect.stringContaining("Couldn't reach Google Gemini") });
+    ).rejects.toMatchObject({
+      code: 'network',
+      userMessage: expect.stringContaining("Couldn't reach Google Gemini: Network request failed"),
+    });
   });
 
   it('testProviderConnection reports latency on success', async () => {
@@ -172,6 +200,7 @@ describe('completeChat', () => {
     const result = await testProviderConnection({ provider: 'openai', apiKey: 'sk-x', model: 'gpt-4o-mini', baseUrl: 'https://api.openai.com/v1' });
     expect(result.model).toBe('gpt-4o-mini');
     expect(result.latencyMs).toBeGreaterThanOrEqual(0);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body).max_tokens).toBe(256);
   });
 });
 

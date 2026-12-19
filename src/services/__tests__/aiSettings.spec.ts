@@ -103,7 +103,7 @@ describe('persistence', () => {
   it('stores prefs in AsyncStorage and the key in SecureStore', async () => {
     const ai = load();
     const mocks = currentMocks();
-    await ai.saveAiSettings({ mode: 'live', provider: 'anthropic', model: 'claude-3-5-sonnet-latest', baseUrl: 'https://api.anthropic.com/v1', apiKey: 'sk-ant-secret' });
+    await ai.saveAiSettings({ mode: 'live', provider: 'anthropic', model: 'claude-3-5-sonnet-latest', baseUrl: 'https://api.anthropic.com/v1', apiKey: '  sk-ant-test \n' });
 
     expect(mocks.async.setItem).toHaveBeenCalledWith(
       'botbot:ai:v1',
@@ -114,10 +114,11 @@ describe('persistence', () => {
         baseUrl: 'https://api.anthropic.com/v1',
       }),
     );
-    expect(mocks.secure.setItemAsync).toHaveBeenCalledWith('botbot:ai:key:v1', 'sk-ant-secret');
+    expect(mocks.secure.setItemAsync).toHaveBeenCalledWith('botbot:ai:key:v1', 'sk-ant-test');
+    expect(ai.getAiSettings().apiKey).toBe('sk-ant-test');
     // The key must NOT be part of the prefs blob.
     const prefsBlob = mocks.async.setItem.mock.calls[0][1] as string;
-    expect(prefsBlob).not.toContain('sk-ant-secret');
+    expect(prefsBlob).not.toContain('sk-ant-test');
   });
 
   it('hydrates mode/provider/model/baseUrl + key back into the cache', async () => {
@@ -148,6 +149,14 @@ describe('persistence', () => {
     expect(mocks.secure.deleteItemAsync).toHaveBeenCalledWith('botbot:ai:key:v1');
   });
 
+  it('propagates secure-storage failures when saving the key', async () => {
+    const ai = load();
+    const mocks = currentMocks();
+    mocks.secure.setItemAsync.mockRejectedValue(new Error('secure storage unavailable'));
+
+    await expect(ai.saveAiSettings({ apiKey: 'sk-test' })).rejects.toThrow('secure storage unavailable');
+  });
+
   it('provider presets expose models and endpoints for all four providers', () => {
     const ai = load();
     for (const id of ai.PROVIDER_LIST) {
@@ -158,7 +167,11 @@ describe('persistence', () => {
     }
     expect(ai.PROVIDERS.openai.models).toContain('gpt-4o-mini');
     expect(ai.PROVIDERS.gemini.models).toContain('gemini-2.5-flash');
-    expect(ai.PROVIDERS.anthropic.models[0]).toContain('claude');
+    expect(ai.PROVIDERS.anthropic.models).toEqual([
+      'claude-sonnet-4-0',
+      'claude-3-5-haiku-20241022',
+      'claude-opus-4-0',
+    ]);
     expect(ai.PROVIDERS.openrouter.baseUrl).toContain('openrouter');
   });
 });

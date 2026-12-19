@@ -67,7 +67,7 @@ export const PROVIDERS: Record<AiProvider, ProviderPreset> = {
   },
   anthropic: {
     label: 'Anthropic Claude',
-    models: ['claude-3-5-sonnet-latest', 'claude-3-5-haiku-latest', 'claude-sonnet-4-0'],
+    models: ['claude-sonnet-4-0', 'claude-3-5-haiku-20241022', 'claude-opus-4-0'],
     baseUrl: 'https://api.anthropic.com/v1',
     keyHint: 'sk-ant-…  (console.anthropic.com)',
   },
@@ -112,17 +112,13 @@ async function readSecret(): Promise<string | null> {
 }
 
 async function writeSecret(value: string): Promise<void> {
-  try {
-    if (Platform.OS === 'web') {
-      if (value) await AsyncStorage.setItem(SECRET_KEY, value);
-      else await AsyncStorage.removeItem(SECRET_KEY);
-    } else if (value) {
-      await SecureStore.setItemAsync(SECRET_KEY, value);
-    } else {
-      await SecureStore.deleteItemAsync(SECRET_KEY);
-    }
-  } catch {
-    // Best effort — the in-memory cache still works for this session.
+  if (Platform.OS === 'web') {
+    if (value) await AsyncStorage.setItem(SECRET_KEY, value);
+    else await AsyncStorage.removeItem(SECRET_KEY);
+  } else if (value) {
+    await SecureStore.setItemAsync(SECRET_KEY, value);
+  } else {
+    await SecureStore.deleteItemAsync(SECRET_KEY);
   }
 }
 
@@ -145,16 +141,13 @@ export async function loadAiSettings(): Promise<void> {
   }
 }
 
-/** Persist a patch (fire-and-forget safe; the cache updates synchronously). */
+/** Persist a patch; the cache updates synchronously and storage failures reject. */
 export async function saveAiSettings(patch: Partial<AiSettings>): Promise<void> {
   cache = { ...cache, ...patch };
-  try {
-    const { mode, provider, model, baseUrl } = cache;
-    await AsyncStorage.setItem(PREFS_KEY, JSON.stringify({ mode, provider, model, baseUrl }));
-    if ('apiKey' in patch) await writeSecret(cache.apiKey.trim());
-  } catch {
-    // ignore — cache already updated
-  }
+  if ('apiKey' in patch) cache.apiKey = (patch.apiKey ?? '').trim();
+  const { mode, provider, model, baseUrl } = cache;
+  await AsyncStorage.setItem(PREFS_KEY, JSON.stringify({ mode, provider, model, baseUrl }));
+  if ('apiKey' in patch) await writeSecret(cache.apiKey);
 }
 
 /**

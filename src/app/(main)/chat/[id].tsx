@@ -117,7 +117,7 @@ export default function Chat() {
   }, [messages.length, isTyping]);
 
   const runStream = useCallback(
-    async (userMessageId: string) => {
+    async (userMessageId: string, userText: string) => {
       if (!bot || !conversation) return;
       const sink = createDispatchSink({
         dispatch,
@@ -134,11 +134,10 @@ export default function Chat() {
           );
         }
         if (backend === 'direct') {
-          const userMsg = stateRef.current.messages.find((m) => m.id === userMessageId);
           await directReply({
             bot,
             messages: messagesFor(stateRef.current, conversationId),
-            text: userMsg?.text ?? '',
+            text: userText,
             sink,
           });
           return;
@@ -176,7 +175,7 @@ export default function Chat() {
     if (!wasOnline.current && state.online) {
       const queued = state.messages.filter((m) => m.conversationId === conversationId && m.role === 'user' && m.status === 'queued');
       for (const m of queued) {
-        chainRef.current = chainRef.current.then(() => runStream(m.id));
+        chainRef.current = chainRef.current.then(() => runStream(m.id, m.text));
       }
     }
     wasOnline.current = state.online;
@@ -227,7 +226,7 @@ export default function Chat() {
         });
       }
       if (online) {
-        chainRef.current = chainRef.current.then(() => runStream(message.id));
+        chainRef.current = chainRef.current.then(() => runStream(message.id, text));
         await chainRef.current;
       }
     } catch (err) {
@@ -283,7 +282,7 @@ export default function Chat() {
       if (message.status === 'queued') return;
       chainRef.current = chainRef.current.then(async () => {
         await getApi().retryMessage(message.id);
-        if (stateRef.current.online) await runStream(message.id);
+        if (stateRef.current.online) await runStream(message.id, message.text);
       });
     } else {
       // Failed bot reply: drop it and re-run the stream from the last user message.
@@ -292,7 +291,7 @@ export default function Chat() {
         .reverse()
         .find((m) => m.createdAt <= message.createdAt);
       dispatch({ type: 'REMOVE_MESSAGE', id: message.id });
-      if (lastUser) chainRef.current = chainRef.current.then(() => runStream(lastUser.id));
+      if (lastUser) chainRef.current = chainRef.current.then(() => runStream(lastUser.id, lastUser.text));
     }
   };
 
