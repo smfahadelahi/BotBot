@@ -62,16 +62,23 @@ function userError(code: ApiErrorCode, text: string): ApiError {
 }
 
 function providerError(provider: string, status: number, detail: string): ApiError {
+  const short = detail.slice(0, 180);
+  const detailSuffix = short ? ` Provider detail: ${short}` : '';
   if (status === 401 || status === 403) {
-    return userError('unauthorized', `${provider} rejected the API key — update it in Settings → API mode.`);
+    return userError(
+      'unauthorized',
+      `${provider} rejected the API key — update it in Settings → API mode.${detailSuffix}`,
+    );
   }
   if (status === 429) {
-    return userError('rate_limited', `${provider} rate-limited the request — wait a moment and try again.`);
+    return userError(
+      'rate_limited',
+      `${provider} rate-limited the request — wait a moment and try again.${detailSuffix}`,
+    );
   }
   if (status >= 500) {
-    return userError('server', `${provider} is having issues right now — try again shortly.`);
+    return userError('server', `${provider} is having issues right now — try again shortly.${detailSuffix}`);
   }
-  const short = detail.slice(0, 180);
   return userError('bad_request', short ? `${provider}: ${short}` : `${provider} rejected the request.`);
 }
 
@@ -83,7 +90,9 @@ interface WireRequest {
 }
 
 function buildWire(cfg: AiSettings, system: string, turns: ChatTurn[], maxTokens: number): WireRequest {
-  const base = cfg.baseUrl.replace(/\/+$/, '');
+  const base = cfg.baseUrl.trim().replace(/\/+$/, '');
+  const apiKey = cfg.apiKey.trim();
+  const model = cfg.model.trim();
   const preset = PROVIDERS[cfg.provider];
   const label = preset.label;
 
@@ -92,10 +101,10 @@ function buildWire(cfg: AiSettings, system: string, turns: ChatTurn[], maxTokens
       url: `${base}/messages`,
       headers: {
         'Content-Type': 'application/json',
-        'x-api-key': cfg.apiKey,
+        'x-api-key': apiKey,
         'anthropic-version': '2023-06-01',
       },
-      body: { model: cfg.model, max_tokens: maxTokens, system, messages: turns },
+      body: { model, max_tokens: maxTokens, system, messages: turns },
       parse(json) {
         const content = (json as { content?: { type: string; text?: string }[] }).content;
         const text = content?.find((c) => c.type === 'text')?.text;
@@ -110,10 +119,10 @@ function buildWire(cfg: AiSettings, system: string, turns: ChatTurn[], maxTokens
     url: `${base}/chat/completions`,
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${cfg.apiKey}`,
+      Authorization: `Bearer ${apiKey}`,
     },
     body: {
-      model: cfg.model,
+      model,
       max_tokens: maxTokens,
       messages: [{ role: 'system', content: system }, ...turns],
     },
@@ -139,7 +148,14 @@ export async function completeChat(
   input: { system: string; turns: ChatTurn[]; maxTokens?: number; signal?: AbortSignal },
   cfgOverride?: Partial<AiSettings>,
 ): Promise<string> {
-  const cfg: AiSettings = { ...getAiSettings(), ...cfgOverride };
+  const current = getAiSettings();
+  const cfg: AiSettings = {
+    ...current,
+    ...cfgOverride,
+    apiKey: (cfgOverride?.apiKey ?? current.apiKey).trim(),
+    model: (cfgOverride?.model ?? current.model).trim(),
+    baseUrl: (cfgOverride?.baseUrl ?? current.baseUrl).trim(),
+  };
   const preset = PROVIDERS[cfg.provider];
   if (!cfg.apiKey.trim()) {
     throw new ApiError('unauthorized', 'No API key set — add one in Settings → API mode.');
@@ -162,8 +178,8 @@ export async function completeChat(
     if (controller.signal.aborted) {
       throw userError('timeout', 'The provider timed out after 60 seconds — try again.');
     }
-    void err;
-    throw userError('network', `Couldn't reach ${preset.label} — check your internet connection.`);
+    const detail = err instanceof Error ? err.message : String(err);
+    throw userError('network', `Couldn't reach ${preset.label}: ${detail}`);
   } finally {
     clearTimeout(timer);
   }
@@ -219,12 +235,19 @@ export async function directReply(opts: {
 /** Verify the current form's credentials with a minimal completion. */
 export async function testProviderConnection(cfgOverride: Partial<AiSettings>): Promise<{ latencyMs: number; model: string }> {
   const started = Date.now();
-  const cfg: AiSettings = { ...getAiSettings(), ...cfgOverride };
+  const current = getAiSettings();
+  const cfg: AiSettings = {
+    ...current,
+    ...cfgOverride,
+    apiKey: (cfgOverride.apiKey ?? current.apiKey).trim(),
+    model: (cfgOverride.model ?? current.model).trim(),
+    baseUrl: (cfgOverride.baseUrl ?? current.baseUrl).trim(),
+  };
   await completeChat(
     {
       system: 'You are a connectivity check. Reply with the single word: OK',
       turns: [{ role: 'user', content: 'ping' }],
-      maxTokens: 16,
+      maxTokens: 256,
     },
     cfg,
   );

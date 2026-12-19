@@ -48,6 +48,7 @@ export default function ApiMode() {
   const [showKey, setShowKey] = useState(false);
   const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<TestResult>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Re-read when the screen regains focus (e.g. returning from elsewhere).
   useEffect(() => {
@@ -62,8 +63,17 @@ export default function ApiMode() {
   const preset = PROVIDERS[provider];
   const backend = resolveBackend();
 
-  const persist = (patch: Parameters<typeof saveAiSettings>[0]) => {
-    void saveAiSettings(patch);
+  const persist = async (patch: Parameters<typeof saveAiSettings>[0]) => {
+    try {
+      await saveAiSettings(patch);
+      setSaveError(null);
+    } catch {
+      setSaveError(
+        'apiKey' in patch
+          ? 'Unable to save the API key to secure storage. Check your device storage settings and try again.'
+          : 'Unable to save API settings. Check your device storage settings and try again.',
+      );
+    }
   };
 
   const changeMode = (next: AiMode) => {
@@ -231,6 +241,10 @@ export default function ApiMode() {
               Stored in the {env.mockMode ? 'device keychain' : 'Keychain/Keystore'} via expo-secure-store — never in
               source or logs.
             </Text>
+
+            {saveError ? (
+              <Banner tone="warning" text={saveError} style={{ marginBottom: Spacing.lg }} />
+            ) : null}
 
             {/* Model */}
             <Text style={sectionLabel}>Model</Text>
